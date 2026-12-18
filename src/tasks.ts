@@ -29,12 +29,12 @@ export const TASKS: Task[] = [
     id: "dont-tap",
     items: [],
     priority: 0,
-    minutes: 0.5,
+    minutes: 1,
     title: "받은 통지 문자의 링크·번호는 누르지 마세요",
     why: "유출 소식이 돌면 통지를 흉내 낸 가짜 문자가 같이 옵니다. 지금 받은 문자도 그럴 수 있습니다.",
     how: [
       "문자 속 링크 대신, 그 서비스 앱을 직접 열어 공지를 확인합니다.",
-      "'보상금', '본인 확인', '24시간 안에' 같은 말이 있으면 가짜를 먼저 의심합니다.",
+      "아래 문자 두 개를 보고, 누를지 말지 골라 보세요.",
     ],
   },
   {
@@ -52,7 +52,7 @@ export const TASKS: Task[] = [
     id: "micropay",
     items: ["phone"],
     priority: 2,
-    minutes: 1.5,
+    minutes: 1,
     title: "통신사 앱에서 휴대폰 소액결제 막기",
     why: "번호만 알아도 결제 인증 문자를 노린 사기가 들어옵니다. 한도를 0원으로 두면 속아도 돈이 나가지 않습니다.",
     how: ["통신사 앱(예시) → 부가서비스 → 소액결제 → 차단 또는 한도 0원."],
@@ -88,7 +88,7 @@ export const TASKS: Task[] = [
     id: "id-block",
     items: ["identity"],
     priority: 2,
-    minutes: 5,
+    minutes: 3,
     title: "명의도용 방지 서비스 신청하기",
     why: "주민번호가 털리면 내 이름으로 휴대폰이 개통될 수 있습니다.",
     how: ["예시: 통신 명의도용 방지 서비스 → 본인 인증 → 신규 개통 제한 신청."],
@@ -169,3 +169,31 @@ export function plan(selected: LeakItem[]) {
 }
 
 export const fmtMin = (m: number) => (Number.isInteger(m) ? `${m}분` : m < 1 ? "30초" : `${m}분`);
+
+export type Sms = { from: string; text: string; fake: boolean; clue: string };
+
+/** 유출 직후 실제로 받을 법한 문자 (모두 예시). 털린 항목 중 연락처가 있으면 이런 문자가 따라온다. */
+export const SMS_DRILL: Sms[] = [
+  {
+    from: "모르는 번호",
+    text: "[예시쇼핑] 개인정보 유출 피해 보상금 3만원 지급 대상입니다. 오늘 안에 본인 확인: http://exam-ple-refund.example",
+    fake: true,
+    clue: "보상금 + 오늘 안에 + 링크. 공식 공지는 앱 안에서 확인하고, 돈을 미끼로 링크를 누르게 하지 않습니다.",
+  },
+  {
+    from: "예시쇼핑 (앱 알림)",
+    text: "유출 경위와 조치 내용을 앱 > 공지사항에 올렸습니다. 문자로 링크·개인정보를 요구하지 않습니다.",
+    fake: false,
+    clue: "링크가 없고, 직접 연 앱 안에서 확인하라고 합니다. 이런 안내는 따라도 됩니다.",
+  },
+];
+
+export const TOTAL_LIMIT = 30;
+
+/** 조합이 바뀌면 무엇이 달라지는지 보여 주는 비교용 예시 조합 */
+export const COMBOS: { label: string; items: LeakItem[] }[] = [
+  { label: "전화번호·이메일", items: ["phone", "email"] },
+  { label: "+ 아이디·비밀번호", items: ["phone", "email", "password"] },
+  { label: "+ 계좌·카드", items: ["phone", "email", "finance"] },
+  { label: "주민번호만", items: ["identity"] },
+];

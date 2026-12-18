@@ -6,7 +6,25 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { BUDGET_MINUTES, ITEMS, type LeakItem, type Task, fmtMin, plan } from "./tasks";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  BUDGET_MINUTES,
+  COMBOS,
+  ITEMS,
+  SMS_DRILL,
+  TOTAL_LIMIT,
+  type LeakItem,
+  type Task,
+  fmtMin,
+  plan,
+} from "./tasks";
 
 type Phase = "start" | "doing" | "done";
 
@@ -88,7 +106,7 @@ export default function App() {
       )}
 
       <footer className="mt-auto pt-4 text-xs leading-relaxed text-muted-foreground">
-        서비스·앱·메뉴 이름은 모두 예시입니다. 실제 절차는 각 서비스의 공식 앱 공지를 따르세요. 입력한 내용은 저장하거나 보내지 않습니다.
+        서비스·앱·메뉴 이름은 모두 예시입니다. 실제 절차는 각 서비스의 공식 앱 공지를 따르세요. 입력한 내용은 저장하거나 보내지 않고, 한 번 열면 서버를 부르지 않아 지하철에서 신호가 끊겨도 단계가 이어집니다.
       </footer>
     </main>
   );
@@ -156,6 +174,15 @@ function StartScreen({
               한 번에 보여 드립니다.
             </CardDescription>
           </CardHeader>
+          <CardContent className="flex flex-col gap-2 px-4 text-sm">
+            <p>
+              <span className="font-semibold">첫 할 일:</span> {p.now[0]?.title}
+            </p>
+            <p className="text-muted-foreground">
+              통지부터 전부 끝내기까지 {p.now.length + p.later.length}단계 · 약 {fmtMin(p.nowMinutes + p.laterMinutes)}
+              {p.nowMinutes + p.laterMinutes <= TOTAL_LIMIT ? ` (${TOTAL_LIMIT}분 안)` : ` (${TOTAL_LIMIT}분을 넘어 나머지는 오늘 안에)`}
+            </p>
+          </CardContent>
           <CardFooter className="px-4">
             <Button size="lg" className="w-full" onClick={onStart}>
               첫 번째 할 일 보기
@@ -163,7 +190,102 @@ function StartScreen({
           </CardFooter>
         </Card>
       )}
+
+      <ComboDialog />
     </>
+  );
+}
+
+function ComboDialog() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="link" className="h-auto self-start p-0">
+          털린 항목이 다르면 할 일이 어떻게 바뀌나요?
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85svh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>조합마다 '지금 5분' 할 일</DialogTitle>
+          <DialogDescription>같은 목록을 모두에게 보여 주지 않습니다. 우선순위대로 5분 안에 드는 것만 지금 합니다.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {COMBOS.map((c) => {
+            const cp = plan(c.items);
+            return (
+              <section key={c.label} className="flex flex-col gap-1">
+                <h3 className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  {c.label}
+                  <Badge variant="secondary">
+                    지금 {cp.now.length}단계 · {fmtMin(cp.nowMinutes)} / 전체 {fmtMin(cp.nowMinutes + cp.laterMinutes)}
+                  </Badge>
+                </h3>
+                <ol className="list-decimal pl-5 text-sm leading-relaxed text-muted-foreground">
+                  {cp.now.map((t) => (
+                    <li key={t.id}>{t.title}</li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SmsDrill() {
+  const [answers, setAnswers] = useState<Record<number, boolean>>({});
+  return (
+    <div className="flex flex-col gap-3">
+      {SMS_DRILL.map((m, i) => {
+        const a = answers[i];
+        const answered = a !== undefined;
+        const right = answered && a === m.fake;
+        return (
+          <div key={i} className="flex flex-col gap-2 rounded-md border p-3">
+            <p className="text-xs font-medium text-muted-foreground">{m.from} (예시)</p>
+            <p className="text-sm leading-relaxed">{m.text}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" variant={a === true ? "default" : "outline"} onClick={() => setAnswers({ ...answers, [i]: true })}>
+                가짜 같아요
+              </Button>
+              <Button size="sm" variant={a === false ? "default" : "outline"} onClick={() => setAnswers({ ...answers, [i]: false })}>
+                믿어도 돼요
+              </Button>
+            </div>
+            {answered && (
+              <p className={`text-sm leading-relaxed ${right ? "text-green-800" : "text-red-800"}`} role="status">
+                {right ? "맞아요. " : m.fake ? "가짜예요. " : "이건 괜찮아요. "}
+                {m.clue}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TappedHelp() {
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        이미 링크를 눌렀어요
+      </Button>
+    );
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>눌렀다면 지금 이것부터</AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc pl-4">
+          <li>앱 설치 화면이 떴거나 설치했다면: 비행기 모드를 켜고 그 앱을 지웁니다.</li>
+          <li>비밀번호를 입력했다면: 그 비밀번호를 쓰는 계정부터 지금 바꿉니다. 이 일이 다른 단계보다 먼저입니다.</li>
+          <li>열기만 하고 아무것도 입력하지 않았다면: 창을 닫고 다음 단계로 가면 됩니다.</li>
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -226,11 +348,15 @@ function StepScreen({
             ))}
           </ol>
           {task.id === "dont-tap" && (
-            <p className="rounded-md bg-muted p-3 text-sm leading-relaxed">
-              {NOTICE.split("http")[0]}
-              <mark className="rounded bg-red-100 px-1 text-red-800">http{NOTICE.split("http")[1]}</mark>
-              <span className="mt-1 block text-xs text-red-800">↑ 이 링크 대신 앱을 직접 여세요.</span>
-            </p>
+            <>
+              <p className="rounded-md bg-muted p-3 text-sm leading-relaxed">
+                {NOTICE.split("http")[0]}
+                <mark className="rounded bg-red-100 px-1 text-red-800">http{NOTICE.split("http")[1]}</mark>
+                <span className="mt-1 block text-xs text-red-800">↑ 이 링크 대신 앱을 직접 여세요.</span>
+              </p>
+              <SmsDrill />
+              <TappedHelp />
+            </>
           )}
           {task.copyText && (
             <div className="flex flex-col gap-2">
@@ -278,7 +404,10 @@ function DoneScreen({
           <CardTitle className="text-xl">
             {done.length}개 끝 · {mmss(elapsed)} 걸렸어요
           </CardTitle>
-          <CardDescription>급한 불은 껐습니다. 아래는 시간 날 때 할 일입니다.</CardDescription>
+          <CardDescription>
+            급한 불은 껐습니다. 남은 {later.length}개(약 {fmtMin(later.reduce((s, t) => s + t.minutes, 0))})까지 하면 통지부터 모두{" "}
+            {Math.ceil(elapsed / 60 + later.reduce((s, t) => s + t.minutes, 0))}분 걸립니다. 오늘 안에 끝내세요.
+          </CardDescription>
         </CardHeader>
         {done.length > 0 && (
           <CardContent className="flex flex-col gap-1 px-5 text-sm">
